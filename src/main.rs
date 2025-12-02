@@ -1,9 +1,10 @@
 #![recursion_limit = "256"]
+mod algorithms;
 mod cdlnet;
 
 use crate::cdlnet::{CDLNet, CDLNetConfig, CDLNetRecord};
-use burn::backend::wgpu::WgpuDevice;
 use burn::backend::Wgpu;
+use burn::backend::wgpu::WgpuDevice;
 use burn::module::Module;
 use burn::record::{FullPrecisionSettings, Recorder};
 use burn_import::safetensors::SafetensorsFileRecorder;
