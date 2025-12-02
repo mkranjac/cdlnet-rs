@@ -1,0 +1,12 @@
+[package]
+name = "cdlnet-rs"
+version = "0.1.0"
+edition = "2024"
+authors = ["Marko Kranjac <marko@laplacian.hr>"]
+license = "MIT"
+description = "Rust port of CDLNet"
+
+[dependencies]
+burn = { version = "0.19.1", features = ["wgpu"] }
+burn-import = "0.19.1"
+image = { version = "0.25.9", features = ["png", "jpeg"] }
