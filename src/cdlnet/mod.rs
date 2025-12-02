@@ -132,37 +132,52 @@ impl<B: Backend> CDLNet<B> {
         sigma: Option<f32>,
         mask: Option<Tensor<B, 4>>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
-        // Assuming s=2 from your config.
+        // Assuming s=2 from config.
         let stride: usize = 2;
+        let device = y.device();
 
         // 1. Pre-process
         let (yp, params, mask_padded) = Self::pre_process(y, stride, mask);
         let mask_val = mask_padded.unwrap_or(Tensor::ones_like(&yp)); // Use 1.0 if no mask
 
         // 2. THRESHOLD SCALE-FACTOR c
-        let c: Tensor<B, 4> = Tensor::zeros_like(&mask_val);
+        let c_scalar: f32 = match sigma {
+            Some(s) if Self::ADAPTIVE => s / 255.0,
+            _ => 0.0,
+        };
 
-        // 3. LISTA Initialization ===
-        // Threshold slice t[0,:1] is the first element of the first channel
-        // Threshold slice t[0,1:2] is the second element of the first channel
-        // t has shape [K, 2, M, 1, 1]. We index the K=0 element.
-        let t0 = self.t.val().slice([0..1]); // [1, 2, M, 1, 1]
+        let c: Tensor<B, 5> = if c_scalar == 0.0 {
+            Tensor::zeros([1, 1, 1, 1, 1], &device)
+        } else {
+            Tensor::full([1, 1, 1, 1, 1], c_scalar, &device)
+        };
 
-        // t[0,:1] -> [1, 1, M, 1, 1] (Noise-Independent Base Threshold)
+        // === 3. LISTA Initialization ===
+        // t0: [1, 2, M, 1, 1]
+        let t0 = self.t.val().slice([0..1]);
+
+        // t_base: [1, 1, M, 1, 1] (Noise-Independent Base Threshold)
         let t_base = t0.clone().slice([0..1, 0..1]);
 
-        // t[0,1:2] -> [1, 1, M, 1, 1] (Noise-Adaptive Factor)
+        // t_adaptive_factor: [1, 1, M, 1, 1] (Noise-Adaptive Factor)
         let t_adaptive_factor = t0.clone().slice([0..1, 1..2]);
 
-        // Target Threshold: t_base + c * t_adaptive_factor
-        // c must be broadcastable. Since c is size 1 but shaped 4D, we need to adapt c.
-        let c_broadcast = c.reshape([1, 1, 1, 1, 1]).expand(t_adaptive_factor.dims());
+        // Final noise-adaptive threshold
+        let threshold = t_base + c.clone() * t_adaptive_factor;
+        // --- CORE FIX: Convert [1, 1, 169, 1, 1] to [1, 1, H, W] ---
 
-        let threshold_0 = t_base + c_broadcast.clone().mul(t_adaptive_factor);
-        let threshold_0_4d = threshold_0.reshape(yp.dims()); // Reshape threshold to match data (4D)
+        // 1. Aggregate the M=169 dimension (index 2) into a single channel threshold.
+        //    Shape: [1, 1, 1, 1, 1] (or whatever is left after mean_dim)
+        let threshold_scalar = threshold.clone().mean_dim(2).mean_dim(3).mean_dim(4);
+
+        // 2. Reshape to [1, 1, 1, 1] for 4D expansion
+        let threshold_4d_scalar = threshold_scalar.reshape([1, 1, 1, 1]);
+
+        // 3. Expand spatially to match the input data dimensions (yp.dims())
+        let threshold_0_broadcasted = threshold_4d_scalar.expand(yp.dims());
 
         // z = ST(self.A[0](yp), threshold)
-        let mut z = soft_threshold(self.A[0].forward(yp.clone()), threshold_0_4d);
+        let mut z = soft_threshold(self.A[0].forward(yp.clone()), threshold_0_broadcasted);
 
         // === 4. LISTA Iterations ===
         for k in 1..Self::K {
@@ -170,31 +185,29 @@ impl<B: Backend> CDLNet<B> {
             let tk_base = tk.clone().slice([0..1, 0..1]);
             let tk_adaptive_factor = tk.clone().slice([0..1, 1..2]);
 
-            let threshold_k = tk_base + c_broadcast.clone().mul(tk_adaptive_factor);
-            let threshold_k_4d = threshold_k.reshape(z.dims());
+            // Calculate current iteration 5D threshold
+            let threshold_5d_k = tk_base
+                + c.clone()
+                    .expand(tk_adaptive_factor.dims())
+                    .mul(tk_adaptive_factor);
+
+            // Broadcast FIX repeated for the loop (similar aggregation and expansion)
+            let threshold_scalar_k = threshold_5d_k.mean_dim(2).mean_dim(3).mean_dim(4);
+            let threshold_4d_scalar_k = threshold_scalar_k.reshape([1, 1, 1, 1]);
+            let threshold_k_broadcasted = threshold_4d_scalar_k.expand(z.dims()); // Expand to z's shape
 
             // The LISTA update formula:
-            // z = ST(z - self.A[k](mask*self.B[k](z) - yp), threshold)
-
-            // 1. mask * self.B[k](z)
             let b_of_z = self.B[k].forward(z.clone());
             let error_signal = mask_val.clone() * b_of_z;
-
-            // 2. error_signal - yp
             let residual = error_signal - yp.clone();
-
-            // 3. self.A[k](residual)
             let a_of_residual = self.A[k].forward(residual);
-
-            // 4. z - a_of_residual
             let z_update = z - a_of_residual;
 
             // 5. ST(...)
-            z = soft_threshold(z_update, threshold_k_4d);
+            z = soft_threshold(z_update, threshold_k_broadcasted);
         }
 
         // === 5. DICTIONARY SYNTHESIS ===
-        // D is alias to B[0]
         let D = &self.B[0];
         let xphat = D.forward(z.clone());
 
