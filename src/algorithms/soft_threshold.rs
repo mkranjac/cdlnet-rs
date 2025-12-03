@@ -1,22 +1,15 @@
-use burn::backend::NdArray;
-use burn::tensor::Tensor;
 use burn::tensor::backend::Backend;
+use burn::tensor::Tensor;
 
-/// Implementation of Soft-Thresholding (ST)
-/// The Soft-Thresholding operator is the non-linear activation used in LISTA.
+/// Soft-Thresholding (ST)
+/// ST(z,λ) = sign(z) ⋅ max(∣z∣−λ, 0)
 pub fn soft_threshold<B: Backend, const D: usize>(
     z: Tensor<B, D>,
     threshold: Tensor<B, D>,
 ) -> Tensor<B, D> {
-    // 1. |z| - lambda
-    let magnitude: Tensor<B, D> = z.clone().abs() - threshold;
-
-    // 2. max(0, |z| - lambda)
-    let zero = Tensor::zeros_like(&magnitude);
-    let positive = zero.max_pair(magnitude);
-
-    // 3. sign(z) * positive
-    z.sign().mul(positive)
+    let magnitude = z.clone().abs() - threshold;
+    let positive = magnitude.clamp_min(0.0);
+    z.sign() * positive
 }
 
 #[cfg(test)]
@@ -24,7 +17,7 @@ mod tests {
     use super::*;
     use burn::backend::ndarray::NdArrayDevice;
 
-    type B = NdArray;
+    type B = burn::backend::NdArray;
 
     #[test]
     fn test_soft_threshold_basic() {

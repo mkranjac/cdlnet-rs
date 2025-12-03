@@ -34,11 +34,9 @@ mod padding_tests {
         assert_eq!(PaddingOps::calc_pad_2d(8, 8, 4), [0, 0, 0, 0]);
 
         // --- Case 2: not divisible by stride, even padding ---
-        // h=15, w=31, stride=8 -> pad_h=1, pad_w=1 -> split: 0,1 / 0,1
         assert_eq!(PaddingOps::calc_pad_2d(15, 31, 8), [0, 1, 0, 1]);
 
         // --- Case 3: not divisible, odd padding ---
-        // h=17, w=33, stride=8 -> pad_h=7, pad_w=7 -> split: 3,4 / 3,4
         assert_eq!(PaddingOps::calc_pad_2d(17, 33, 8), [3, 4, 3, 4]);
 
         // --- Case 4: stride = 1 (always divisible) ---
@@ -46,7 +44,6 @@ mod padding_tests {
         assert_eq!(PaddingOps::calc_pad_2d(10, 10, 1), [0, 0, 0, 0]);
 
         // --- Case 5: small dimensions less than stride ---
-        // h=3, w=5, stride=8 -> pad_h=5, pad_w=3 -> split: 1,2 / 2,3
         assert_eq!(PaddingOps::calc_pad_2d(3, 5, 8), [1, 2, 2, 3]);
 
         // --- Case 6: h divisible, w not divisible ---
