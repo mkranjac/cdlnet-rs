@@ -18,12 +18,13 @@ pub struct CDLNet<B: Backend> {
 }
 
 impl<B: Backend> CDLNet<B> {
+    // let's write test for this!
     pub fn pre_process(
         x: Tensor<B, 4>,
         stride: usize,
         mask: Option<Tensor<B, 4>>,
     ) -> (Tensor<B, 4>, PaddingState<B>, Option<Tensor<B, 4>>) {
-        let [batch, _c, h, w] = x.dims();
+        let [_batch, _c, h, w] = x.dims();
 
         // 1. Mean Subtraction
         // Logic: if mask is present, weighted mean. Else standard mean.
@@ -46,17 +47,9 @@ impl<B: Backend> CDLNet<B> {
 
         // 2. Padding
         let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
-        // pad_dims is [left, right, top, bottom]
-
-        // NOTE: Burn pad takes [height_top, height_bottom, width_left, width_right] usually,
-        // or just total sizes depending on the function.
-        // Burn's `pad` function signature: pad(tensor, options).
-        // Since 'Reflect' is hard, we use value 0.0 here.
-        // If you strictly need reflect, you must manually slice and concat.
-
-        // Let's assume a helper 'pad_tensor' (defined below) handles the ordering
-        let x_padded = PaddingOps::pad_tensor::<B>(x_centered, pad_dims);
-        let mask_padded = mask.map(|m| PaddingOps::pad_tensor::<B>(m, pad_dims));
+        let [l, r, t, b] = pad_dims;
+        let x_padded = x_centered.pad((l, r, t, b), 0.0);
+        let mask_padded = mask.map(|m| m.pad((l, r, t, b), 0.0));
 
         let state = PaddingState {
             mean: xmean,

@@ -30,10 +30,10 @@ mod tests {
     fn test_soft_threshold_basic() {
         let device: NdArrayDevice = Default::default();
 
-        let z: Tensor<B, 1> = Tensor::from_floats([3.0f32, -2.0, 0.5, -0.3], &device);
-        let threshold: Tensor<B, 1> = Tensor::from_floats([1.0f32; 4], &device);
+        let z: Tensor<B, 1> = Tensor::from_data([3.0f32, -2.0, 0.5, -0.3], &device);
+        let threshold: Tensor<B, 1> = Tensor::from_data([1.0f32; 4], &device);
         let result: Tensor<B, 1> = super::soft_threshold(z.clone(), threshold.clone());
-        let expected: Tensor<B, 1> = Tensor::from_floats([2.0f32, -1.0, 0.0, 0.0], &device);
+        let expected: Tensor<B, 1> = Tensor::from_data([2.0f32, -1.0, 0.0, 0.0], &device);
 
         assert!(result.all_close(expected, None, None))
     }
@@ -42,8 +42,8 @@ mod tests {
     fn test_soft_threshold_zero_threshold() {
         let device: NdArrayDevice = Default::default();
 
-        let z: Tensor<B, 1> = Tensor::from_floats([1.0f32, -1.0, 0.0], &device);
-        let threshold: Tensor<B, 1> = Tensor::from_floats([0.0f32; 3], &device);
+        let z: Tensor<B, 1> = Tensor::from_data([1.0f32, -1.0, 0.0], &device);
+        let threshold: Tensor<B, 1> = Tensor::from_data([0.0f32; 3], &device);
         let result: Tensor<B, 1> = super::soft_threshold(z.clone(), threshold.clone());
 
         assert!(result.all_close(z, None, None)); // should stay the same
@@ -53,10 +53,10 @@ mod tests {
     fn test_soft_threshold_large_threshold() {
         let device: NdArrayDevice = Default::default();
 
-        let z: Tensor<B, 1> = Tensor::from_floats([0.5f32, -0.5, 2.0], &device);
-        let threshold: Tensor<B, 1> = Tensor::from_floats([1.0f32, 1.0, 3.0], &device);
+        let z: Tensor<B, 1> = Tensor::from_data([0.5f32, -0.5, 2.0], &device);
+        let threshold: Tensor<B, 1> = Tensor::from_data([1.0f32, 1.0, 3.0], &device);
         let result: Tensor<B, 1> = super::soft_threshold(z.clone(), threshold.clone());
-        let expected: Tensor<B, 1> = Tensor::from_floats([0.0f32, 0.0, 0.0], &device);
+        let expected: Tensor<B, 1> = Tensor::from_data([0.0f32, 0.0, 0.0], &device);
 
         assert!(result.all_close(expected, None, None));
     }
@@ -66,10 +66,10 @@ mod tests {
         let device: NdArrayDevice = Default::default();
 
         // 2x2 tensor
-        let z: Tensor<B, 2> = Tensor::from_floats([[2.0f32, -3.0], [0.5, -0.5]], &device);
-        let threshold: Tensor<B, 2> = Tensor::from_floats([[1.0f32, 1.0], [1.0, 1.0]], &device);
+        let z: Tensor<B, 2> = Tensor::from_data([[2.0f32, -3.0], [0.5, -0.5]], &device);
+        let threshold: Tensor<B, 2> = Tensor::from_data([[1.0f32, 1.0], [1.0, 1.0]], &device);
         let result: Tensor<B, 2> = super::soft_threshold(z.clone(), threshold.clone());
-        let expected: Tensor<B, 2> = Tensor::from_floats([[1.0f32, -2.0], [0.0, 0.0]], &device);
+        let expected: Tensor<B, 2> = Tensor::from_data([[1.0f32, -2.0], [0.0, 0.0]], &device);
 
         assert!(result.all_close(expected, None, None));
     }
@@ -78,10 +78,10 @@ mod tests {
     fn test_soft_threshold_negative_values() {
         let device: NdArrayDevice = Default::default();
 
-        let z: Tensor<B, 1> = Tensor::from_floats([-5.0f32, -0.2, -1.5], &device);
-        let threshold: Tensor<B, 1> = Tensor::from_floats([1.0f32; 3], &device);
+        let z: Tensor<B, 1> = Tensor::from_data([-5.0f32, -0.2, -1.5], &device);
+        let threshold: Tensor<B, 1> = Tensor::from_data([1.0f32; 3], &device);
         let result: Tensor<B, 1> = super::soft_threshold(z.clone(), threshold.clone());
-        let expected: Tensor<B, 1> = Tensor::from_floats([-4.0f32, 0.0, -0.5], &device);
+        let expected: Tensor<B, 1> = Tensor::from_data([-4.0f32, 0.0, -0.5], &device);
 
         assert!(result.all_close(expected, None, None));
     }

@@ -1,5 +1,5 @@
-use burn::Tensor;
 use burn::prelude::Backend;
+use burn::Tensor;
 
 pub struct PaddingState<B: Backend> {
     pub mean: Tensor<B, 4>,
@@ -21,22 +21,10 @@ impl PaddingOps {
 
         [pad_left, pad_right, pad_top, pad_bottom]
     }
-
-    /// Helper to apply padding using Burn's standard pad function
-    /// Input pads: [left, right, top, bottom]
-    pub fn pad_tensor<B: Backend>(tensor: Tensor<B, 4>, pads: [usize; 4]) -> Tensor<B, 4> {
-        let [left, right, top, bottom] = pads;
-        // For 4D [B, C, H, W], we want to pad H and W.
-        // Padding list: [0,0] (B), [0,0] (C), [top, bottom] (H), [left, right] (W)
-        tensor.pad(
-            <(usize, usize, usize, usize)>::from([top, bottom, left, right]), // [d0, d1, d2_top, d2_bot, d3_l, d3_r] ?
-            0.0,
-        )
-    }
 }
 
 #[cfg(test)]
-mod tests {
+mod padding_tests {
     use super::*;
 
     #[test]
