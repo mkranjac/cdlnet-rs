@@ -4,13 +4,13 @@ mod cdlnet;
 mod utils;
 
 use crate::cdlnet::{CDLNet, CDLNetConfig, CDLNetRecord};
-use crate::utils::image_tools::{open_as_grayscale_tensor, tensor_to_gray_image};
 use burn::Tensor;
 use burn::backend::Wgpu;
 use burn::backend::wgpu::WgpuDevice;
 use burn::module::Module;
 use burn::record::{FullPrecisionSettings, Recorder};
 use burn_import::safetensors::SafetensorsFileRecorder;
+use crate::utils::image_tools::image_tools::{open_as_grayscale_tensor, tensor_to_gray_image};
 
 const ASSETS_DIR: &str = "assets";
 const MODEL_PATH: &str = "trained_nets/cdlnet-s2030.safetensors";

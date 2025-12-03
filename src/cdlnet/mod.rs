@@ -1,15 +1,15 @@
+#![allow(non_snake_case)]
 mod padding_ops;
 
 use burn::nn::conv::{Conv2dConfig, ConvTranspose2d, ConvTranspose2dConfig};
 use burn::{nn::conv::Conv2d, prelude::*};
 
-use crate::algorithms::soft_threshold;
 use crate::cdlnet::padding_ops::PaddingOps;
 use burn::module::{Module, Param};
 use burn::nn::PaddingConfig2d;
+use crate::algorithms::soft_threshold::soft_threshold;
 
 #[derive(Module, Debug)]
-#[allow(non_snake_case)]
 pub struct CDLNet<B: Backend> {
     pub A: Vec<Conv2d<B>>,          // K=30 in trained model
     pub B: Vec<ConvTranspose2d<B>>, // K=30 in trained model
