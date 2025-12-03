@@ -10,22 +10,35 @@ pub struct PaddingOps {}
 impl PaddingOps {
     /// Calculates (left, right, top, bottom) padding to make dimensions divisible by stride
     pub fn calc_pad_2d(h: usize, w: usize, stride: usize) -> [usize; 4] {
-        let pad_h = (stride - (h % stride)) % stride;
-        let pad_w = (stride - (w % stride)) % stride;
+        // Calculate padding for Width (W) -> (left, right)
+        let [pad_left, pad_right] = Self::calc_pad_1d(w, stride);
 
-        // Split padding evenly: [left, right, top, bottom]
-        let pad_left = pad_w / 2;
-        let pad_right = pad_w - pad_left;
-        let pad_top = pad_h / 2;
-        let pad_bottom = pad_h - pad_top;
+        // Calculate padding for Height (H) -> (top, bottom)
+        let [pad_top, pad_bottom] = Self::calc_pad_1d(h, stride);
 
         [pad_left, pad_right, pad_top, pad_bottom]
+    }
+
+    /// Calculates pad sizes for length L 1D signal to be divided by M.
+    pub fn calc_pad_1d(l: usize, m: usize) -> [usize; 2] {
+        let pad = (m - (l % m)) % m;
+        let l = pad / 2;
+        let r = pad - l;
+        [l, r]
     }
 }
 
 #[cfg(test)]
 mod padding_tests {
     use super::*;
+
+    #[test]
+    fn test_calc_pad_1d() {
+        assert_eq!(PaddingOps::calc_pad_1d(10, 4), [1, 1]);
+        assert_eq!(PaddingOps::calc_pad_1d(11, 4), [0, 1]);
+        assert_eq!(PaddingOps::calc_pad_1d(12, 4), [0, 0]);
+        assert_eq!(PaddingOps::calc_pad_1d(13, 4), [1, 2]);
+    }
 
     #[test]
     fn test_calc_pad_2d() {
