@@ -4,10 +4,11 @@ mod padding_ops;
 use burn::nn::conv::{Conv2dConfig, ConvTranspose2d, ConvTranspose2dConfig};
 use burn::{nn::conv::Conv2d, prelude::*};
 
+use crate::algorithms::soft_threshold::soft_threshold;
 use crate::cdlnet::padding_ops::PaddingOps;
+use crate::cdlnet::padding_ops::PaddingState;
 use burn::module::{Module, Param};
 use burn::nn::PaddingConfig2d;
-use crate::algorithms::soft_threshold::soft_threshold;
 
 #[derive(Module, Debug)]
 pub struct CDLNet<B: Backend> {
@@ -17,25 +18,11 @@ pub struct CDLNet<B: Backend> {
 }
 
 impl<B: Backend> CDLNet<B> {
-    /// Calculates (left, right, top, bottom) padding to make dimensions divisible by stride
-    fn calc_pad_2d(h: usize, w: usize, stride: usize) -> [usize; 4] {
-        let pad_h = (stride - (h % stride)) % stride;
-        let pad_w = (stride - (w % stride)) % stride;
-
-        // Split padding evenly: [left, right, top, bottom]
-        let pad_left = pad_w / 2;
-        let pad_right = pad_w - pad_left;
-        let pad_top = pad_h / 2;
-        let pad_bottom = pad_h - pad_top;
-
-        [pad_left, pad_right, pad_top, pad_bottom]
-    }
-
     pub fn pre_process(
         x: Tensor<B, 4>,
         stride: usize,
         mask: Option<Tensor<B, 4>>,
-    ) -> (Tensor<B, 4>, PaddingOps<B>, Option<Tensor<B, 4>>) {
+    ) -> (Tensor<B, 4>, PaddingState<B>, Option<Tensor<B, 4>>) {
         let [batch, _c, h, w] = x.dims();
 
         // 1. Mean Subtraction
@@ -58,7 +45,7 @@ impl<B: Backend> CDLNet<B> {
         };
 
         // 2. Padding
-        let pad_dims = Self::calc_pad_2d(h, w, stride);
+        let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
         // pad_dims is [left, right, top, bottom]
 
         // NOTE: Burn pad takes [height_top, height_bottom, width_left, width_right] usually,
@@ -68,11 +55,10 @@ impl<B: Backend> CDLNet<B> {
         // If you strictly need reflect, you must manually slice and concat.
 
         // Let's assume a helper 'pad_tensor' (defined below) handles the ordering
-        let x_padded = Self::pad_tensor(x_centered, pad_dims);
+        let x_padded = PaddingOps::pad_tensor::<B>(x_centered, pad_dims);
+        let mask_padded = mask.map(|m| PaddingOps::pad_tensor::<B>(m, pad_dims));
 
-        let mask_padded = mask.map(|m| Self::pad_tensor(m, pad_dims));
-
-        let state = PaddingOps {
+        let state = PaddingState {
             mean: xmean,
             pad_config: pad_dims,
         };
@@ -80,7 +66,7 @@ impl<B: Backend> CDLNet<B> {
         (x_padded, state, mask_padded)
     }
 
-    pub fn post_process(x: Tensor<B, 4>, state: PaddingOps<B>) -> Tensor<B, 4> {
+    pub fn post_process(x: Tensor<B, 4>, state: PaddingState<B>) -> Tensor<B, 4> {
         // 1. Unpad
         let [left, right, top, bottom] = state.pad_config;
         let [_, _, h, w] = x.dims();
@@ -97,30 +83,6 @@ impl<B: Backend> CDLNet<B> {
 
         // 2. Add Mean
         x_unpadded + state.mean
-    }
-
-    /// Helper to apply padding using Burn's standard pad function
-    /// Input pads: [left, right, top, bottom]
-    fn pad_tensor(tensor: Tensor<B, 4>, pads: [usize; 4]) -> Tensor<B, 4> {
-        let [left, right, top, bottom] = pads;
-        // Burn `pad` usually takes explicit configuration or values.
-        // Using `pad` with value 0.
-        // Note: Check your burn version for specific syntax, as pad APIs change slightly.
-        // This is a common pattern:
-        tensor.pad(
-            <(usize, usize, usize, usize)>::from([top, bottom, left, right]), // [d0, d1, d2_top, d2_bot, d3_l, d3_r] ?
-            // Actually Burn pads start from the last dimension in some APIs,
-            // but `Tensor::pad` usually expects [min, max] per dimension.
-            // Let's rely on slice assignment or specific pad op if available.
-            // Safest cross-version way in Burn is often specific per dim:
-            0.0,
-        )
-
-        // CORRECT BURN 0.19 SYNTAX approach for Padding:
-        // Use `tensor.pad` which usually accepts `(padding_list, value)`.
-        // The padding list matches dimensions.
-        // For 4D [B, C, H, W], we want to pad H and W.
-        // Padding list: [0,0] (B), [0,0] (C), [top, bottom] (H), [left, right] (W)
     }
 
     const K: usize = 30;

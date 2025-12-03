@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input_tensor: Tensor<Backend, 4> = open_as_grayscale_tensor(image_path, &device);
     println!("Ready for inference! Shape: {:?}", input_tensor.dims());
 
-    let (xhat, z) = model.forward(input_tensor, None, None);
+    let (xhat, _z) = model.forward(input_tensor, None, None);
     let output_image = tensor_to_gray_image(&xhat);
     output_image.save(format!("{}/{}", ASSETS_DIR, image_path))?;
 
