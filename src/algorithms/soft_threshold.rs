@@ -1,15 +1,17 @@
 use burn::tensor::Tensor;
+use burn::tensor::activation::relu;
 use burn::tensor::backend::Backend;
 
 /// Soft-Thresholding (ST)
-/// ST(z,λ) = sign(z) ⋅ max(∣z∣−λ, 0)
+/// ST(x,λ) = sign(x) ⋅ relu(∣z∣−λ)
+///
 pub fn soft_threshold<B: Backend, const D: usize>(
-    z: Tensor<B, D>,
+    x: Tensor<B, D>,
     threshold: Tensor<B, D>,
 ) -> Tensor<B, D> {
-    let magnitude = z.clone().abs() - threshold;
-    let positive = magnitude.clamp_min(0.0);
-    z.sign() * positive
+    let x_abs = x.clone().abs();
+    let diff = x_abs - threshold;
+    x.sign().mul(relu(diff))
 }
 
 #[cfg(test)]

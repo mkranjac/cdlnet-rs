@@ -24,19 +24,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .expect("Should decode state successfully");
 
     let model: CDLNet<Backend> = CDLNetConfig::init(&device).load_record(record);
-    println!("Model loaded.");
 
     let image_path = "assets/MRI.png";
     let input_tensor: Tensor<Backend, 4> = open_as_grayscale_tensor(image_path, &device);
     println!(
-        "Ready for inference! Shape: {:?}",
+        "Ready for inference! Input tensor shape: {:?}",
         input_tensor.clone().dims()
     );
 
+    // TODO: compute sigma
+    let sigma: Option<Tensor<Backend, 4>> = Some(Tensor::from_data([[[[18.269]]]], &device));
+
     let mask = Tensor::ones_like(&input_tensor);
-    let (xhat, _z) = model.forward(input_tensor, None, mask);
-    let output_image = tensor_to_gray_image(&xhat);
-    output_image.save("assets/MRI_denoised.png")?;
+    let (x_hat, _) = model.forward(input_tensor, sigma, mask);
+    let output_image = tensor_to_gray_image(&x_hat);
+    output_image.save("assets/MRI_enhanced.png")?;
 
     Ok(())
 }

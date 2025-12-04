@@ -3,6 +3,7 @@ mod padding_ops;
 
 use burn::nn::conv::{Conv2dConfig, ConvTranspose2d, ConvTranspose2dConfig};
 use burn::{nn::conv::Conv2d, prelude::*};
+use std::ops::Deref;
 
 use crate::algorithms::soft_threshold::soft_threshold;
 use crate::algorithms::statistics;
@@ -42,115 +43,64 @@ impl<B: Backend> CDLNet<B> {
     }
 
     pub fn post_process(x: Tensor<B, 4>, state: PaddingState<B>) -> Tensor<B, 4> {
-        // 1. Unpad
         let [left, right, top, bottom] = state.pad_config;
         let [_, _, h, w] = x.dims();
-
-        // Slice logic: range [start..end]
-        // height: top .. h - bottom
-        // width:  left .. w - right
         let x_unpadded = x.clone().slice([
             0..x.dims()[0],    // Batch
             0..x.dims()[1],    // Channel
             top..(h - bottom), // Height
             left..(w - right), // Width
         ]);
-
-        // 2. Add Mean
         x_unpadded + state.mean
     }
 
     const K: usize = 30;
-    const ADAPTIVE: bool = true; // Placeholder for self.adaptive
+    const STRIDE: usize = 1;
 
     pub fn forward(
         &self,
         y: Tensor<B, 4>,
-        sigma: Option<f32>,
+        sigma: Option<Tensor<B, 4>>,
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
-        // Assuming s=2 from config.
-        let stride: usize = 2;
-        let device = y.device();
+        let (yp, params, mask) = Self::pre_process(y, Self::STRIDE, mask);
+        let c: Tensor<B, 4> = sigma
+            .map(|s| s / 255.0)
+            .unwrap_or_else(|| Tensor::zeros_like(&yp));
 
-        // 1. Pre-process
-        let (yp, params, mask_padded) = Self::pre_process(y, stride, mask.clone());
+        // Extract first thresholds (k = 0)
+        let t0_t1 = self.t.deref().clone().slice_dim(0, 0..1);
 
-        // 2. THRESHOLD SCALE-FACTOR c
-        let c_scalar: f32 = match sigma {
-            Some(s) if Self::ADAPTIVE => s / 255.0,
-            _ => 0.0,
-        };
+        let t0 = t0_t1.clone().slice_dim(1, 0..1).squeeze_dim(1);
+        let t1 = t0_t1.clone().slice_dim(1, 1..2).squeeze_dim(1);
 
-        let c: Tensor<B, 5> = if c_scalar == 0.0 {
-            Tensor::zeros([1, 1, 1, 1, 1], &device)
-        } else {
-            Tensor::full([1, 1, 1, 1, 1], c_scalar, &device)
-        };
+        let lambda = t0 + c.clone().mul(t1);
 
-        // === 3. LISTA Initialization ===
-        // t0: [1, 2, M, 1, 1]
-        let t0 = self.t.val().slice([0..1]);
+        // First forward step
+        let forward_x = self.A[0].forward(yp.clone());
 
-        // t_base: [1, 1, M, 1, 1] (Noise-Independent Base Threshold)
-        let t_base = t0.clone().slice([0..1, 0..1]);
+        // Apply soft-thresholding
+        let mut z = soft_threshold(forward_x, lambda);
 
-        // t_adaptive_factor: [1, 1, M, 1, 1] (Noise-Adaptive Factor)
-        let t_adaptive_factor = t0.clone().slice([0..1, 1..2]);
-
-        // Final noise-adaptive threshold
-        let threshold = t_base + c.clone() * t_adaptive_factor;
-        // --- CORE FIX: Convert [1, 1, 169, 1, 1] to [1, 1, H, W] ---
-
-        // 1. Aggregate the M=169 dimension (index 2) into a single channel threshold.
-        //    Shape: [1, 1, 1, 1, 1] (or whatever is left after mean_dim)
-        let threshold_scalar = threshold.clone().mean_dim(2).mean_dim(3).mean_dim(4);
-
-        // 2. Reshape to [1, 1, 1, 1] for 4D expansion
-        let threshold_4d_scalar = threshold_scalar.reshape([1, 1, 1, 1]);
-
-        // 3. Expand spatially to match the input data dimensions (yp.dims())
-        let threshold_0_broadcasted = threshold_4d_scalar.expand(yp.dims());
-
-        // z = ST(self.A[0](yp), threshold)
-        let mut z = soft_threshold(self.A[0].forward(yp.clone()), threshold_0_broadcasted);
-
-        // === 4. LISTA Iterations ===
         for k in 1..Self::K {
-            let tk = self.t.val().slice([k..k + 1]); // [1, 2, M, 1, 1]
-            let tk_base = tk.clone().slice([0..1, 0..1]);
-            let tk_adaptive_factor = tk.clone().slice([0..1, 1..2]);
+            // Extract per-iteration thresholds: shape [1, 2, H, W]
+            let tk = self.t.deref().clone().slice_dim(0, k..k + 1);
+            let t0 = tk.clone().slice_dim(1, 0..1).squeeze_dim(1);
+            let t1 = tk.clone().slice_dim(1, 1..2).squeeze_dim(1);
 
-            // Calculate current iteration 5D threshold
-            let threshold_5d_k = tk_base
-                + c.clone()
-                    .expand(tk_adaptive_factor.dims())
-                    .mul(tk_adaptive_factor);
+            let threshold = t0 + c.clone().mul(t1);
+            // Forward through B[k] → apply mask → forward through A[k]
+            let b = self.B[k].forward(z.clone());
+            let a = self.A[k].forward(mask.clone() * b - yp.clone());
 
-            // Broadcast FIX repeated for the loop (similar aggregation and expansion)
-            let threshold_scalar_k = threshold_5d_k.mean_dim(2).mean_dim(3).mean_dim(4);
-            let threshold_4d_scalar_k = threshold_scalar_k.reshape([1, 1, 1, 1]);
-            let threshold_k_broadcasted = threshold_4d_scalar_k.expand(z.dims()); // Expand to z's shape
-
-            // The LISTA update formula:
-            let b_of_z = self.B[k].forward(z.clone());
-            let error_signal = mask.clone() * b_of_z;
-            let residual = error_signal - yp.clone();
-            let a_of_residual = self.A[k].forward(residual);
-            let z_update = z - a_of_residual;
-
-            // 5. ST(...)
-            z = soft_threshold(z_update, threshold_k_broadcasted);
+            z = soft_threshold(z - a, threshold);
         }
 
-        // === 5. DICTIONARY SYNTHESIS ===
-        let D = &self.B[0];
-        let xphat = D.forward(z.clone());
+        // Final reconstruction
+        let x_phat = self.B[0].forward(z.clone());
+        let x_hat = Self::post_process(x_phat, params);
 
-        // === 6. Post-process ===
-        let xhat = Self::post_process(xphat, params);
-
-        (xhat, z)
+        (x_hat.clamp(0.0, 1.0), z)
     }
 }
 
