@@ -19,48 +19,26 @@ pub struct CDLNet<B: Backend> {
 }
 
 impl<B: Backend> CDLNet<B> {
+    /// image preprocessing: stride-padding and mean subtraction.
     pub fn pre_process(
         x: Tensor<B, 4>,
         stride: usize,
-        mask: Option<Tensor<B, 4>>,
-    ) -> (Tensor<B, 4>, PaddingState<B>, Option<Tensor<B, 4>>) {
-        // First step is to adjusts the overall brightness or intensity level of the input signal.
-        //
-        // Standard Mean Subtraction:
-        // If mask is a None the function calculates the
-        // average pixel value (x_mean) across all channels, height, and width for each image in
-        // the batch (dimensions 1, 2, 3). It then subtracts this mean from every pixel in that
-        // image: x - x_mean.
-        // This centers the data around zero.
-        //
-        // Weighted Mean Subtraction (Masking):
-        // If mask is a tensor, it calculates a weighted mean.
-        // This is crucial when dealing with missing data or irregularly shaped signals.
-        // The mean is calculated only over the unmasked, valid pixels.
-        // The entire centered signal is then multiplied by the mask: mask * (x - x_mean).
-        // This ensures masked-out pixels are set to zero while valid data remains centered.
-
-        let mask_tensor = mask.clone().unwrap_or(Tensor::ones_like(&x));
-        let x_mean = statistics::masked_mean(&x, &mask_tensor);
-
-        // This handles both scenarios:
-        // - If mask_tensor is M: M * (x - x_mean)
-        // - If mask_tensor is 1: 1 * (x - x_mean)
-        let x_centered = mask_tensor * (x.clone() - x_mean.clone());
-
-        let [_batch, _c, h, w] = x.dims();
-
-        // Reflect Padding
+        mask: Tensor<B, 4>,
+    ) -> (Tensor<B, 4>, PaddingState<B>, Tensor<B, 4>) {
+        let x_mean = statistics::masked_mean(&x, Some(mask.clone()));
+        let x = mask.clone() * (x.clone() - x_mean.clone());
+        let [_, _, h, w] = x.dims();
         let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
-        let x_padded = PaddingOps::reflect_pad(&x_centered, pad_dims);
-        let mask_padded = mask.map(|m| PaddingOps::reflect_pad(&m, pad_dims));
+
+        let x = PaddingOps::reflect_pad(&x, pad_dims);
+        let mask = PaddingOps::reflect_pad(&mask.clone(), pad_dims);
 
         let state = PaddingState {
             mean: x_mean,
             pad_config: pad_dims,
         };
 
-        (x_padded, state, mask_padded)
+        (x, state, mask)
     }
 
     pub fn post_process(x: Tensor<B, 4>, state: PaddingState<B>) -> Tensor<B, 4> {
@@ -89,15 +67,14 @@ impl<B: Backend> CDLNet<B> {
         &self,
         y: Tensor<B, 4>,
         sigma: Option<f32>,
-        mask: Option<Tensor<B, 4>>,
+        mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
         // Assuming s=2 from config.
         let stride: usize = 2;
         let device = y.device();
 
         // 1. Pre-process
-        let (yp, params, mask_padded) = Self::pre_process(y, stride, mask);
-        let mask_val = mask_padded.unwrap_or(Tensor::ones_like(&yp)); // Use 1.0 if no mask
+        let (yp, params, mask_padded) = Self::pre_process(y, stride, mask.clone());
 
         // 2. THRESHOLD SCALE-FACTOR c
         let c_scalar: f32 = match sigma {
@@ -157,7 +134,7 @@ impl<B: Backend> CDLNet<B> {
 
             // The LISTA update formula:
             let b_of_z = self.B[k].forward(z.clone());
-            let error_signal = mask_val.clone() * b_of_z;
+            let error_signal = mask.clone() * b_of_z;
             let residual = error_signal - yp.clone();
             let a_of_residual = self.A[k].forward(residual);
             let z_update = z - a_of_residual;
@@ -216,5 +193,33 @@ impl CDLNetConfig {
         let t: Param<Tensor<B, 5>> = Param::from_tensor(thresholds);
 
         CDLNet { A, B, t }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::cdlnet::CDLNet;
+    use burn::backend::ndarray::NdArrayDevice;
+    use burn::tensor::Tensor;
+
+    type B = burn::backend::NdArray;
+
+    #[test]
+    fn test_pre_process() {
+        let device: NdArrayDevice = Default::default();
+        // Input tensor: [1,1,2,3]
+        let x = Tensor::<B, 4>::from_data([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]]], &device);
+        // Mask: select some pixels, shape [1,1,2,3]
+        let mask = Tensor::<B, 4>::from_data([[[[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]]]], &device);
+
+        let stride = 2;
+        // Run pre_process
+        let (x_padded, _, _) = CDLNet::pre_process(x.clone(), stride, mask.clone());
+
+        let expected_x_padded =
+            Tensor::<B, 4>::from_data([[[[-6., -0., -4., -0.], [-0., -2., -0., -2.0]]]], &device);
+
+        // --- Assertions using all_close ---
+        assert!(x_padded.all_close(expected_x_padded, None, None));
     }
 }
