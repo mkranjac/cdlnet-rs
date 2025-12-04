@@ -50,11 +50,10 @@ impl<B: Backend> CDLNet<B> {
 
         let [_batch, _c, h, w] = x.dims();
 
-        // 2. Padding
+        // Reflect Padding
         let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
-        let [l, r, t, b] = pad_dims;
-        let x_padded = x_centered.pad((l, r, t, b), 0.0);
-        let mask_padded = mask.map(|m| m.pad((l, r, t, b), 0.0));
+        let x_padded = PaddingOps::reflect_pad(&x_centered, pad_dims);
+        let mask_padded = mask.map(|m| PaddingOps::reflect_pad(&m, pad_dims));
 
         let state = PaddingState {
             mean: x_mean,
