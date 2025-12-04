@@ -9,6 +9,7 @@ use crate::cdlnet::padding_ops::PaddingOps;
 use crate::cdlnet::padding_ops::PaddingState;
 use burn::module::{Module, Param};
 use burn::nn::PaddingConfig2d;
+use crate::algorithms::statistics;
 
 #[derive(Module, Debug)]
 pub struct CDLNet<B: Backend> {
@@ -18,32 +19,38 @@ pub struct CDLNet<B: Backend> {
 }
 
 impl<B: Backend> CDLNet<B> {
-    // let's write test for this!
+
     pub fn pre_process(
         x: Tensor<B, 4>,
         stride: usize,
         mask: Option<Tensor<B, 4>>,
     ) -> (Tensor<B, 4>, PaddingState<B>, Option<Tensor<B, 4>>) {
+
+        // First step is to adjusts the overall brightness or intensity level of the input signal.
+        //
+        // Standard Mean Subtraction:
+        // If mask is a None the function calculates the
+        // average pixel value (x_mean) across all channels, height, and width for each image in
+        // the batch (dimensions 1, 2, 3). It then subtracts this mean from every pixel in that
+        // image: x - x_mean.
+        // This centers the data around zero.
+        //
+        // Weighted Mean Subtraction (Masking):
+        // If mask is a tensor, it calculates a weighted mean.
+        // This is crucial when dealing with missing data or irregularly shaped signals.
+        // The mean is calculated only over the unmasked, valid pixels.
+        // The entire centered signal is then multiplied by the mask: mask * (x - x_mean).
+        // This ensures masked-out pixels are set to zero while valid data remains centered.
+
+        let mask_tensor = mask.clone().unwrap_or(Tensor::ones_like(&x));
+        let x_mean = statistics::masked_mean(&x, &mask_tensor);
+
+        // This handles both scenarios:
+        // - If mask_tensor is M: M * (x - x_mean)
+        // - If mask_tensor is 1: 1 * (x - x_mean)
+        let x_centered = mask_tensor * (x.clone() - x_mean.clone());
+
         let [_batch, _c, h, w] = x.dims();
-
-        // 1. Mean Subtraction
-        // Logic: if mask is present, weighted mean. Else standard mean.
-        let xmean = if let Some(ref m) = mask {
-            // sum(dim=(1,2,3))
-            let sum_x = x.clone().sum_dim(1).sum_dim(2).sum_dim(3);
-            let sum_m = m.clone().sum_dim(1).sum_dim(2).sum_dim(3);
-            sum_x / sum_m
-        } else {
-            x.clone().mean_dim(1).mean_dim(2).mean_dim(3)
-        };
-
-        // Apply Mean subtraction
-        // If mask exists: mask * (x - xmean)
-        // If no mask: (x - xmean)
-        let x_centered = match &mask {
-            Some(m) => m.clone() * (x - xmean.clone()),
-            None => x - xmean.clone(),
-        };
 
         // 2. Padding
         let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
@@ -52,7 +59,7 @@ impl<B: Backend> CDLNet<B> {
         let mask_padded = mask.map(|m| m.pad((l, r, t, b), 0.0));
 
         let state = PaddingState {
-            mean: xmean,
+            mean: x_mean,
             pad_config: pad_dims,
         };
 
