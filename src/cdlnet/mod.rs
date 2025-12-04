@@ -5,11 +5,11 @@ use burn::nn::conv::{Conv2dConfig, ConvTranspose2d, ConvTranspose2dConfig};
 use burn::{nn::conv::Conv2d, prelude::*};
 
 use crate::algorithms::soft_threshold::soft_threshold;
+use crate::algorithms::statistics;
 use crate::cdlnet::padding_ops::PaddingOps;
 use crate::cdlnet::padding_ops::PaddingState;
 use burn::module::{Module, Param};
 use burn::nn::PaddingConfig2d;
-use crate::algorithms::statistics;
 
 #[derive(Module, Debug)]
 pub struct CDLNet<B: Backend> {
@@ -19,13 +19,11 @@ pub struct CDLNet<B: Backend> {
 }
 
 impl<B: Backend> CDLNet<B> {
-
     pub fn pre_process(
         x: Tensor<B, 4>,
         stride: usize,
         mask: Option<Tensor<B, 4>>,
     ) -> (Tensor<B, 4>, PaddingState<B>, Option<Tensor<B, 4>>) {
-
         // First step is to adjusts the overall brightness or intensity level of the input signal.
         //
         // Standard Mean Subtraction:

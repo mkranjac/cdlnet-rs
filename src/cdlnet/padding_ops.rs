@@ -1,5 +1,5 @@
-use burn::prelude::Backend;
 use burn::Tensor;
+use burn::prelude::Backend;
 
 pub struct PaddingState<B: Backend> {
     pub mean: Tensor<B, 4>,

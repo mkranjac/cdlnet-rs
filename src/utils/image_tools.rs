@@ -1,7 +1,7 @@
 pub mod image_tools {
+    use burn::Tensor;
     use burn::prelude::{Backend, Shape, TensorData};
     use burn::tensor::Device;
-    use burn::Tensor;
     use image::{GrayImage, Luma};
 
     /// Open image and return  Burn tensor `[1, 1, H, W]`
