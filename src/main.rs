@@ -5,11 +5,11 @@ mod utils;
 
 use crate::cdlnet::{CDLNet, CDLNetConfig, CDLNetRecord};
 use crate::utils::image_tools::image_tools::{open_as_grayscale_tensor, tensor_to_gray_image};
-use burn::Tensor;
-use burn::backend::Wgpu;
 use burn::backend::wgpu::WgpuDevice;
+use burn::backend::Wgpu;
 use burn::module::Module;
 use burn::record::{FullPrecisionSettings, Recorder};
+use burn::Tensor;
 use burn_import::safetensors::SafetensorsFileRecorder;
 const MODEL_PATH: &str = "trained_nets/cdlnet-s2030.safetensors";
 
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // TODO: compute sigma
-    let sigma: Option<Tensor<Backend, 4>> = Some(Tensor::from_data([[[[18.269]]]], &device));
+    let sigma: Option<f64> = Some(18.269);
 
     let mask = Tensor::ones_like(&input_tensor);
     let (x_hat, _) = model.forward(input_tensor, sigma, mask);
