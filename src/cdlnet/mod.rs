@@ -8,7 +8,7 @@ use std::ops::Deref;
 use crate::algorithms::soft_threshold::soft_threshold;
 use crate::algorithms::statistics;
 use crate::cdlnet::padding_ops::PaddingOps;
-use crate::cdlnet::padding_ops::PaddingState;
+use crate::cdlnet::padding_ops::ProcessingState;
 use burn::module::{Module, Param};
 use burn::nn::PaddingConfig2d;
 
@@ -25,7 +25,7 @@ impl<B: Backend> CDLNet<B> {
         x: Tensor<B, 4>,
         stride: usize,
         mask: Tensor<B, 4>,
-    ) -> (Tensor<B, 4>, PaddingState<B>, Tensor<B, 4>) {
+    ) -> (Tensor<B, 4>, ProcessingState<B>, Tensor<B, 4>) {
         let x_mean = statistics::masked_mean(&x, Some(mask.clone()));
         let x = mask.clone() * (x.clone() - x_mean.clone());
         let [_, _, h, w] = x.dims();
@@ -34,7 +34,7 @@ impl<B: Backend> CDLNet<B> {
         let x = PaddingOps::reflect_pad(&x, pad_dims);
         let mask = PaddingOps::reflect_pad(&mask.clone(), pad_dims);
 
-        let state = PaddingState {
+        let state = ProcessingState {
             mean: x_mean,
             pad_config: pad_dims,
         };
@@ -42,7 +42,7 @@ impl<B: Backend> CDLNet<B> {
         (x, state, mask)
     }
 
-    pub fn post_process(x: Tensor<B, 4>, state: PaddingState<B>) -> Tensor<B, 4> {
+    pub fn post_process(x: Tensor<B, 4>, state: ProcessingState<B>) -> Tensor<B, 4> {
         let [left, right, top, bottom] = state.pad_config;
         let [_, _, h, w] = x.dims();
         let x_unpadded = x.clone().slice([
