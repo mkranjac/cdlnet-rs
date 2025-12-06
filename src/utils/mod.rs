@@ -1,2 +1,2 @@
 pub mod image_tools;
-mod noise_estimator;
+pub mod wavelets;
