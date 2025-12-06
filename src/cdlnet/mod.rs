@@ -60,13 +60,11 @@ impl<B: Backend> CDLNet<B> {
     pub fn forward(
         &self,
         y: Tensor<B, 4>,
-        sigma: Option<f64>,
+        sigma: Tensor<B, 4>,
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
         let (yp, params, mask) = Self::pre_process(y, Self::STRIDE, mask);
 
-        // threshold scale-factor c
-        let c = sigma.map(|s| s / 255.0).unwrap_or(0.0);
 
         // Extract first thresholds (k = 0)
         let t0_t1 = self.t.deref().clone().slice_dim(0, 0..1);
@@ -74,7 +72,7 @@ impl<B: Backend> CDLNet<B> {
         let t0 = t0_t1.clone().slice_dim(1, 0..1).squeeze_dim(1);
         let t1 = t0_t1.clone().slice_dim(1, 1..2).squeeze_dim(1);
 
-        let lambda = t0 + c * t1;
+        let lambda = t0 + sigma.clone() * t1;
 
         // First forward step
         let forward_x = self.A[0].forward(yp.clone());
@@ -88,7 +86,7 @@ impl<B: Backend> CDLNet<B> {
             let t0 = tk.clone().slice_dim(1, 0..1).squeeze_dim(1);
             let t1 = tk.clone().slice_dim(1, 1..2).squeeze_dim(1);
 
-            let threshold = t0 + c * t1;
+            let threshold = t0 + sigma.clone() * t1;
             // Forward through B[k] → apply mask → forward through A[k]
             let b = self.B[k].forward(z.clone());
             let a = self.A[k].forward(mask.clone() * b - yp.clone());

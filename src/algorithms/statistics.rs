@@ -8,7 +8,7 @@ pub fn masked_mean<B: Backend>(x: &Tensor<B, 4>, mask: Option<Tensor<B, 4>>) -> 
     // the batch (dimensions 1, 2, 3).
     //
     // Mask=Tensor: Global Sum / Mask:
-    // If mask is a tensor, it calculates:
+    // If mask is a tensor, it calculates :
     // xmean = x.sum(dim=(1,2,3), keepdim=True) / mask.sum(dim=(1,2,3), keepdim=True)
     if let Some(mask) = mask {
         // this algorithm was taken from original repo: model/utils.py#11
@@ -19,6 +19,17 @@ pub fn masked_mean<B: Backend>(x: &Tensor<B, 4>, mask: Option<Tensor<B, 4>>) -> 
     } else {
         x.clone().mean_dims(&[1, 2, 3])
     }
+}
+
+pub fn median_dim1<B: Backend>(x: Tensor<B, 2>) -> Tensor<B, 1> {
+    let (batch, len) = (x.shape().dims[0], x.shape().dims[1]);
+    let mid = len / 2;
+
+    // sort along dim=1
+    let sorted = x.sort(1);
+
+    // take element at position mid along dim=1
+    sorted.slice([0..batch, mid..mid+1]).reshape([batch])
 }
 
 #[cfg(test)]
