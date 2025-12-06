@@ -64,7 +64,7 @@ impl<B: Backend> CDLNet<B> {
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
         let (yp, params, mask) = Self::pre_process(y, Self::STRIDE, mask);
-   
+
         // threshold scale-factor c
         let c = sigma.map(|s| s / 255.0).unwrap_or(0.0);
 

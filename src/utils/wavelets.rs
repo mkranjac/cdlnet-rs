@@ -61,3 +61,59 @@ impl<B: Backend> WaveletFilters<B> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use burn::backend::ndarray::NdArrayDevice;
+
+    type B = burn::backend::NdArray;
+
+    #[test]
+    fn test_flip_sign_reverse() {
+        let device: NdArrayDevice = Default::default();
+
+        let x_data = TensorData::from([1.0, 2.0, 3.0, 4.0, 5.0]);
+        let x = Tensor::<B, 1>::from_data(x_data, &device);
+
+        // Expected Calculation (Y[n] = (-1)^n * X[N-1-n]):
+        // N=5
+        // n=0: (-1)^0 * X[4] = 1.0 * 5.0 = 5.0
+        // n=1: (-1)^1 * X[3] = -1.0 * 4.0 = -4.0
+        // n=2: (-1)^2 * X[2] = 1.0 * 3.0 = 3.0
+        // n=3: (-1)^3 * X[1] = -1.0 * 2.0 = -2.0
+        // n=4: (-1)^4 * X[0] = 1.0 * 1.0 = 1.0
+        // Expected Y = [5.0, -4.0, 3.0, -2.0, 1.0]
+        let expected_data = TensorData::from([5.0, -4.0, 3.0, -2.0, 1.0]);
+        let expected_y = Tensor::from_data(expected_data, &device);
+
+        let actual_y = WaveletFilters::<B>::flip_sign_reverse(&x);
+        assert!(expected_y.all_close(actual_y, None, None))
+    }
+
+    // The coefficients for dec_hi and rec_hi are derived using flip_sign_reverse.
+    // We check that dec_hi is correctly derived from dec_lo.
+    #[test]
+    fn test_bior4_4_dec_hi_derivation() {
+        let filters = WaveletFilters::<B>::bior4_4();
+        let device = filters.dec_lo.device();
+
+        // Re-calculate the expected dec_hi based on the known dec_lo
+        let expected_dec_hi = WaveletFilters::<B>::flip_sign_reverse(&filters.dec_lo);
+
+        // Assert the derived dec_hi matches the expected derivation
+        assert!(expected_dec_hi.all_close(filters.dec_hi, None, None))
+    }
+
+    #[test]
+    fn test_bior4_4_rec_hi_derivation() {
+        let filters = WaveletFilters::<B>::bior4_4();
+        let device = filters.rec_lo.device();
+
+        // Re-calculate the expected dec_hi based on the known dec_lo
+        let expected_rec_hi = WaveletFilters::<B>::flip_sign_reverse(&filters.rec_lo);
+
+        // Assert the derived dec_hi matches the expected derivation
+        assert!(expected_rec_hi.all_close(filters.rec_hi, None, None))
+    }
+}
