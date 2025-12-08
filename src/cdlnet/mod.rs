@@ -102,41 +102,49 @@ impl<B: Backend> CDLNet<B> {
 }
 
 #[derive(Config, Debug)]
-pub struct CDLNetConfig {}
+pub struct CDLNetConfig {
+    #[config(default = "30")]
+    K: usize,
+    #[config(default = "169")]
+    M: usize,
+    #[config(default = "7")]
+    P: usize,
+    #[config(default = "2")]
+    S: usize,
+    #[config(default = "1")]
+    C: usize,
+    #[config(default = "0")]
+    t0: i32,
+}
 
 impl CDLNetConfig {
-    pub fn init<B: Backend>(device: &B::Device) -> CDLNet<B> {
-        let K: usize = 30;
-        let M: usize = 169;
-        let P: usize = 7;
-        let s: usize = 2;
-        let C: usize = 1;
-        let t0: i32 = 0;
+    pub fn init<B: Backend>(&self, device: &B::Device) -> CDLNet<B> {
+        let padding = (self.P - 1) / 2;
+        let kernel_size = [self.P, self.P];
+        let stride = [self.S, self.S];
 
-        let padding = (P - 1) / 2;
-
-        let A: Vec<Conv2d<B>> = (0..K)
+        let A: Vec<Conv2d<B>> = (0..self.K)
             .map(|_| {
-                Conv2dConfig::new([C, M], [P, P])
-                    .with_stride([s, s])
+                Conv2dConfig::new([self.C, self.M], kernel_size)
+                    .with_stride(stride)
                     .with_bias(false)
                     .with_padding(PaddingConfig2d::Explicit(padding, padding))
                     .init(device)
             })
             .collect();
 
-        let B: Vec<ConvTranspose2d<B>> = (0..K)
+        let B: Vec<ConvTranspose2d<B>> = (0..self.K)
             .map(|_| {
-                ConvTranspose2dConfig::new([M, C], [P, P])
-                    .with_stride([s, s])
+                ConvTranspose2dConfig::new([self.M, self.C], kernel_size)
+                    .with_stride(stride)
                     .with_bias(false)
                     .with_padding([padding, padding])
-                    .with_padding_out([s - 1, s - 1])
+                    .with_padding_out([self.S - 1, self.S - 1])
                     .init(device)
             })
             .collect();
 
-        let thresholds: Tensor<B, 5> = Tensor::<B, 5>::ones([K, 2, M, 1, 1], device) * t0;
+        let thresholds: Tensor<B, 5> = Tensor::<B, 5>::ones([self.K, 2, self.M, 1, 1], device) * self.t0;
         let t: Param<Tensor<B, 5>> = Param::from_tensor(thresholds);
 
         CDLNet { A, B, t }

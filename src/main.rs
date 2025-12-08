@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .load(MODEL_PATH.into(), &device)
         .expect("Failed to read weights from safetensors");
 
-    let model: CDLNet<Backend> = CDLNetConfig::init(&device).load_record(record);
+    let model: CDLNet<Backend> = CDLNetConfig::new().init(&device).load_record(record);
     println!("Ready for inference!");
 
     let image_path = "assets/MRI.png";
