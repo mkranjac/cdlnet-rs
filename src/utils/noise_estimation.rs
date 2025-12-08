@@ -3,7 +3,7 @@ use burn::prelude::*;
 use burn::tensor::module::conv2d;
 use burn::tensor::ops::ConvOptions;
 
-/// Compute outer product of 1D tensor with itself: x ⊗ x → 2D
+/// Compute outer product of 1D tensor with itself: x ⊗ x -> 2D
 pub fn outer_product_2d<B: Backend>(x: &Tensor<B, 1>) -> Tensor<B, 2> {
     let n = x.shape().dims[0];
 

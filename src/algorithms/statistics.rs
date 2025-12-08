@@ -15,12 +15,10 @@ pub fn masked_mean<B: Backend>(x: &Tensor<B, 4>, mask: Tensor<B, 4>) -> Tensor<B
 
 pub fn psnr<B: Backend, const D: usize>(x: &Tensor<B, D>, x_hat: &Tensor<B, D>) -> f64 {
     let diff = x.clone().sub(x_hat.clone());
-    let mse = diff.powf_scalar(2.0).mean().into_scalar().to_f64(); // MSE as Tensor scalar
-
+    let mse = diff.powf_scalar(2.0).mean().into_scalar().to_f64();
     if mse <= 0.0 {
         return f64::INFINITY; // perfect reconstruction
     }
-
     10.0 * (1.0 / mse).log10()
 }
 

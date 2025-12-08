@@ -86,7 +86,7 @@ impl<B: Backend> CDLNet<B> {
             let t1 = tk.clone().slice_dim(1, 1..2).squeeze_dim(1);
 
             let threshold = t0 + sigma.clone() * t1;
-            // Forward through B[k] → apply mask → forward through A[k]
+            // Forward through B[k] -> apply mask -> forward through A[k]
             let b = self.B[k].forward(z.clone());
             let a = self.A[k].forward(mask.clone() * b - yp.clone());
 
