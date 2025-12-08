@@ -1,3 +1,4 @@
+#![allow(unused)]
 use burn::prelude::*;
 pub struct WaveletFilters<B: Backend> {
     pub dec_lo: Tensor<B, 1>,
@@ -96,11 +97,8 @@ mod tests {
     #[test]
     fn test_bior4_4_dec_hi_derivation() {
         let filters = WaveletFilters::<B>::bior4_4();
-        let device = filters.dec_lo.device();
-
         // Re-calculate the expected dec_hi based on the known dec_lo
         let expected_dec_hi = WaveletFilters::<B>::flip_sign_reverse(&filters.dec_lo);
-
         // Assert the derived dec_hi matches the expected derivation
         assert!(expected_dec_hi.all_close(filters.dec_hi, None, None))
     }
@@ -108,11 +106,8 @@ mod tests {
     #[test]
     fn test_bior4_4_rec_hi_derivation() {
         let filters = WaveletFilters::<B>::bior4_4();
-        let device = filters.rec_lo.device();
-
         // Re-calculate the expected dec_hi based on the known dec_lo
         let expected_rec_hi = WaveletFilters::<B>::flip_sign_reverse(&filters.rec_lo);
-
         // Assert the derived dec_hi matches the expected derivation
         assert!(expected_rec_hi.all_close(filters.rec_hi, None, None))
     }

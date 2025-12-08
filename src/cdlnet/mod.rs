@@ -26,7 +26,7 @@ impl<B: Backend> CDLNet<B> {
         stride: usize,
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, ProcessingState<B>, Tensor<B, 4>) {
-        let x_mean = statistics::masked_mean(&x, Some(mask.clone()));
+        let x_mean = statistics::masked_mean(&x, mask.clone());
         let x = mask.clone() * (x.clone() - x_mean.clone());
         let [_, _, h, w] = x.dims();
         let pad_dims = PaddingOps::calc_pad_2d(h, w, stride);
@@ -64,7 +64,6 @@ impl<B: Backend> CDLNet<B> {
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
         let (yp, params, mask) = Self::pre_process(y, Self::STRIDE, mask);
-
 
         // Extract first thresholds (k = 0)
         let t0_t1 = self.t.deref().clone().slice_dim(0, 0..1);
@@ -167,7 +166,6 @@ mod tests {
         let expected_x_padded =
             Tensor::<B, 4>::from_data([[[[-6., -0., -4., -0.], [-0., -2., -0., -2.0]]]], &device);
 
-        // --- Assertions using all_close ---
         assert!(x_padded.all_close(expected_x_padded, None, None));
     }
 }

@@ -10,4 +10,4 @@ description = "Rust port of CDLNet"
 burn = { version = "0.19.1", features = ["wgpu", "ndarray"] }
 burn-import = "0.19.1"
 image = { version = "0.25.9", features = ["png", "jpeg"] }
-ndarray = "0.17.1"
+log = "0.4.28"

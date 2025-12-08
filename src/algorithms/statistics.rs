@@ -1,35 +1,27 @@
 use burn::Tensor;
-use burn::prelude::{Backend, ElementConversion};
+use burn::prelude::{Backend, ElementConversion, ToElement};
 
-pub fn masked_mean<B: Backend>(x: &Tensor<B, 4>, mask: Option<Tensor<B, 4>>) -> Tensor<B, 4> {
-    // Mask=None: Standard Mean Subtraction:
-    // If mask is a None the function calculates the
-    // average pixel value (x_mean) across all channels, height, and width for each image in
-    // the batch (dimensions 1, 2, 3).
-    //
-    // Mask=Tensor: Global Sum / Mask:
-    // If mask is a tensor, it calculates :
-    // xmean = x.sum(dim=(1,2,3), keepdim=True) / mask.sum(dim=(1,2,3), keepdim=True)
-    if let Some(mask) = mask {
-        // this algorithm was taken from original repo: model/utils.py#11
-        let x_sum: Tensor<B, 4> = x.clone().sum_dim(1).sum_dim(2).sum_dim(3);
-        let mask_sum: Tensor<B, 4> = mask.clone().sum_dim(1).sum_dim(2).sum_dim(3);
-        let min_val = 1.0.elem::<B::FloatElem>();
-        x_sum / mask_sum.clamp_min(min_val)
-    } else {
-        x.clone().mean_dims(&[1, 2, 3])
-    }
+pub fn masked_mean<B: Backend>(x: &Tensor<B, 4>, mask: Tensor<B, 4>) -> Tensor<B, 4> {
+    // Practical motivation is to achieve zero mean.
+    // This allows the learned dictionary atoms (or convolutional filters) to focus entirely on
+    // high-frequency content like edges and textures (the parts of the image that cause the most
+    // change from the mean). The overall brightness (mean) can then be modeled separately, often
+    // by a single "DC" atom that is not learned through the sparsity objective.
+    let x_sum: Tensor<B, 4> = x.clone().sum_dim(1).sum_dim(2).sum_dim(3);
+    let mask_sum: Tensor<B, 4> = mask.clone().sum_dim(1).sum_dim(2).sum_dim(3);
+    let min_val = 1.0.elem::<B::FloatElem>();
+    x_sum / mask_sum.clamp_min(min_val)
 }
 
-pub fn median_dim1<B: Backend>(x: Tensor<B, 2>) -> Tensor<B, 1> {
-    let (batch, len) = (x.shape().dims[0], x.shape().dims[1]);
-    let mid = len / 2;
+pub fn psnr<B: Backend, const D: usize>(x: &Tensor<B, D>, x_hat: &Tensor<B, D>) -> f64 {
+    let diff = x.clone().sub(x_hat.clone());
+    let mse = diff.powf_scalar(2.0).mean().into_scalar().to_f64(); // MSE as Tensor scalar
 
-    // sort along dim=1
-    let sorted = x.sort(1);
+    if mse <= 0.0 {
+        return f64::INFINITY; // perfect reconstruction
+    }
 
-    // take element at position mid along dim=1
-    sorted.slice([0..batch, mid..mid+1]).reshape([batch])
+    10.0 * (1.0 / mse).log10()
 }
 
 #[cfg(test)]
@@ -45,24 +37,9 @@ mod tests {
         let device: NdArrayDevice = Default::default();
 
         let x: Tensor<B, 4> = Tensor::from_data([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]]], &device);
-        let mask: Option<Tensor<B, 4>> = Some(Tensor::from_data(
-            [[[[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]]]],
-            &device,
-        ));
+        let mask: Tensor<B, 4> = Tensor::from_data([[[[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]]]], &device);
         let calculated_mean = masked_mean(&x, mask);
         let expected_mean = Tensor::<B, 4>::from_data([[[[7.0]]]], &device);
-        calculated_mean
-            .into_data()
-            .assert_approx_eq(&expected_mean.into_data(), Tolerance::<f64>::default());
-    }
-
-    #[test]
-    fn test_mean() {
-        let device: NdArrayDevice = Default::default();
-
-        let x: Tensor<B, 4> = Tensor::from_data([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]]], &device);
-        let calculated_mean = masked_mean(&x, None);
-        let expected_mean = Tensor::<B, 4>::from_data([[[[3.5]]]], &device);
         calculated_mean
             .into_data()
             .assert_approx_eq(&expected_mean.into_data(), Tolerance::<f64>::default());
