@@ -17,6 +17,7 @@ pub struct CDLNet<B: Backend> {
     pub A: Vec<Conv2d<B>>,          // K=30 in trained model
     pub B: Vec<ConvTranspose2d<B>>, // K=30 in trained model
     pub t: Param<Tensor<B, 5>>,     // shape: [K, 2, M, 1, 1] -> [30, 2, 169, 1, 1]
+    pub stride: usize,
 }
 
 impl<B: Backend> CDLNet<B> {
@@ -54,16 +55,16 @@ impl<B: Backend> CDLNet<B> {
         x_unpadded + state.mean
     }
 
-    const K: usize = 30;
-    const STRIDE: usize = 1;
-
     pub fn forward(
         &self,
         y: Tensor<B, 4>,
         sigma: Tensor<B, 4>,
         mask: Tensor<B, 4>,
     ) -> (Tensor<B, 4>, Tensor<B, 4>) {
-        let (yp, params, mask) = Self::pre_process(y, Self::STRIDE, mask);
+        let K: usize = self.A.len();
+        let stride: usize = self.stride;
+
+        let (yp, params, mask) = Self::pre_process(y, stride, mask);
 
         // Extract first thresholds (k = 0)
         let t0_t1 = self.t.deref().clone().slice_dim(0, 0..1);
@@ -79,7 +80,7 @@ impl<B: Backend> CDLNet<B> {
         // Apply soft-thresholding
         let mut z = soft_threshold(forward_x, lambda);
 
-        for k in 1..Self::K {
+        for k in 1..K {
             // Extract per-iteration thresholds: shape [1, 2, H, W]
             let tk = self.t.deref().clone().slice_dim(0, k..k + 1);
             let t0 = tk.clone().slice_dim(1, 0..1).squeeze_dim(1);
@@ -144,10 +145,16 @@ impl CDLNetConfig {
             })
             .collect();
 
-        let thresholds: Tensor<B, 5> = Tensor::<B, 5>::ones([self.K, 2, self.M, 1, 1], device) * self.t0;
+        let thresholds: Tensor<B, 5> =
+            Tensor::<B, 5>::ones([self.K, 2, self.M, 1, 1], device) * self.t0;
         let t: Param<Tensor<B, 5>> = Param::from_tensor(thresholds);
 
-        CDLNet { A, B, t }
+        CDLNet {
+            A,
+            B,
+            t,
+            stride: self.S,
+        }
     }
 }
 

@@ -1,19 +1,39 @@
 pub mod image_tools {
     use burn::Tensor;
-    use burn::prelude::{Backend, Shape, TensorData};
+    use burn::prelude::{Backend, TensorData};
     use burn::tensor::Device;
     use image::{GrayImage, Luma};
 
-    /// Open image and return  Burn tensor `[1, 1, H, W]`
+    /// Open image and return  Burn tensor `[B, C, H, W]`
     /// Convert data to Vec<f32> in range [0.0, 1.0]
-    pub fn open_as_grayscale_tensor<B: Backend>(path: &str, device: &Device<B>) -> Tensor<B, 4> {
-        let img = image::open(path).expect("Failed to open image");
-        let width = img.width() as usize;
-        let height = img.height() as usize;
-        let gray: GrayImage = img.into_luma8();
-        let vec_f32: Vec<f32> = gray.pixels().map(|p| (p[0] as f32) / 255.0).collect();
-        let shape = Shape::new([1, 1, height, width]);
-        Tensor::from_data(TensorData::new(vec_f32, shape), device)
+    pub fn open_as_1d_tensor<B: Backend>(
+        path: &str,
+        height: usize,
+        width: usize,
+        is_rgb: bool,
+        device: &Device<B>,
+    ) -> Tensor<B, 4> {
+        let img = image::open(path).expect("Should be able to load image");
+
+        let resized_img = img.resize_exact(
+            width as u32,
+            height as u32,
+            image::imageops::FilterType::Nearest, // we don't want any preprocessing by this lib
+        );
+
+        let (data, channel) = match is_rgb {
+            true => (resized_img.into_rgb8().into_raw(), 3),
+            false => (resized_img.into_luma8().into_raw(), 1),
+        };
+
+        let t = Tensor::<B, 3>::from_data(
+            TensorData::new(data, [height, width, channel]).convert::<B::FloatElem>(),
+            device,
+        )
+        .permute([2, 0, 1]) // [C, H, W];
+            / 255; // normalize between [0, 1] across all channels
+
+        t.unsqueeze::<4>() // [B, C, H, W]
     }
 
     /// Convert a Burn tensor `[1, 1, H, W]` -> grayscale image.
