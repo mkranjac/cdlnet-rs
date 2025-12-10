@@ -8,22 +8,16 @@ pub mod image_tools {
     /// Convert data to Vec<f32> in range [0.0, 1.0]
     pub fn open_as_1d_tensor<B: Backend>(
         path: &str,
-        height: usize,
-        width: usize,
         is_rgb: bool,
         device: &Device<B>,
     ) -> Tensor<B, 4> {
         let img = image::open(path).expect("Should be able to load image");
-
-        let resized_img = img.resize_exact(
-            width as u32,
-            height as u32,
-            image::imageops::FilterType::Nearest, // we don't want any preprocessing by this lib
-        );
+        let height = img.height() as usize;
+        let width = img.width() as usize;
 
         let (data, channel) = match is_rgb {
-            true => (resized_img.into_rgb8().into_raw(), 3),
-            false => (resized_img.into_luma8().into_raw(), 1),
+            true => (img.into_rgb8().into_raw(), 3),
+            false => (img.into_luma8().into_raw(), 1),
         };
 
         let t = Tensor::<B, 3>::from_data(

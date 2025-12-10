@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Ready for inference!");
 
     let image_path = "assets/MRI.png";
-    let input_tensor: Tensor<Backend, 4> = open_as_1d_tensor(image_path, 256, 256, false, &device);
+    let input_tensor: Tensor<Backend, 4> = open_as_1d_tensor(image_path, false, &device);
     println!("Input tensor shape: {:?}", input_tensor.clone().dims());
 
     let sigma_hat: Tensor<Backend, 4> = wavelet_mad(&input_tensor);

@@ -7,7 +7,7 @@ license = "MIT"
 description = "Rust port of CDLNet"
 
 [dependencies]
-burn = { version = "0.19.1", features = ["wgpu", "ndarray"] }
+burn = { version = "0.19.1", features = ["wgpu", "ndarray", "tch"] }
 burn-import = "0.19.1"
 image = { version = "0.25.9", features = ["png", "jpeg"] }
 
