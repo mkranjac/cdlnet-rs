@@ -4,9 +4,10 @@ mod cdlnet;
 mod utils;
 
 use crate::algorithms::statistics::psnr;
+use crate::cdlnet::cdlnet_config::CDLNetConfig;
 use crate::cdlnet::{CDLNet, CDLNetRecord};
 use crate::utils::image_tools::gen_bayer_mask;
-use crate::utils::image_tools::image_tools::{open_as_1d_tensor, tensor_to_image};
+use crate::utils::image_tools::{open_as_1d_tensor, tensor_to_image};
 use crate::utils::noise_estimation::wavelet_mad;
 use burn::Tensor;
 use burn::backend::Wgpu;
@@ -14,7 +15,6 @@ use burn::backend::wgpu::WgpuDevice;
 use burn::module::Module;
 use burn::record::{FullPrecisionSettings, Recorder};
 use burn_import::safetensors::SafetensorsFileRecorder;
-use crate::cdlnet::cdlnet_config::CDLNetConfig;
 
 const MODEL_PATH: &str = "trained_nets/cdlnet-s2030.safetensors";
 const COLOR_MODEL_PATH: &str = "trained_nets/JDD_CDLNet-s0120.safetensors";

@@ -23,6 +23,7 @@ impl<B: Backend> WaveletFilters<B> {
     pub fn bior4_4() -> Self {
         // Values taken from:
         // https://github.com/PyWavelets/pywt/blob/main/pywt/_extensions/c/wavelets_coeffs.template.h
+        #[allow(clippy::excessive_precision)]
         let dec_lo: [f64; 10] = [
             0.0,
             -0.064538882628697058,
@@ -36,6 +37,7 @@ impl<B: Backend> WaveletFilters<B> {
             0.0,
         ];
 
+        #[allow(clippy::excessive_precision)]
         let rec_lo: [f64; 10] = [
             0.0,
             0.03782845550726404,

@@ -1,100 +1,92 @@
 use burn::Tensor;
-use burn::prelude::{Backend, s};
 
-pub mod image_tools {
-    use burn::Tensor;
-    use burn::prelude::{Backend, TensorData};
-    use burn::tensor::Device;
-    use image::{GrayImage, Luma, Rgb, RgbImage};
+use burn::prelude::{Backend, TensorData, s};
+use burn::tensor::Device;
+use image::{GrayImage, Luma, Rgb, RgbImage};
 
-    /// Open image and return  Burn tensor `[B, C, H, W]`
-    /// Convert data to Vec<f32> in range [0.0, 1.0]
-    pub fn open_as_1d_tensor<B: Backend>(
-        path: &str,
-        is_rgb: bool,
-        device: &Device<B>,
-    ) -> Tensor<B, 4> {
-        let img = image::open(path).expect("Should be able to load image");
-        let height = img.height() as usize;
-        let width = img.width() as usize;
+/// Open image and return  Burn tensor `[B, C, H, W]`
+/// Convert data to Vec<f32> in range [0.0, 1.0]
+pub fn open_as_1d_tensor<B: Backend>(path: &str, is_rgb: bool, device: &Device<B>) -> Tensor<B, 4> {
+    let img = image::open(path).expect("Should be able to load image");
+    let height = img.height() as usize;
+    let width = img.width() as usize;
 
-        let (data, channel) = match is_rgb {
-            true => (img.into_rgb8().into_raw(), 3),
-            false => (img.into_luma8().into_raw(), 1),
-        };
+    let (data, channel) = match is_rgb {
+        true => (img.into_rgb8().into_raw(), 3),
+        false => (img.into_luma8().into_raw(), 1),
+    };
 
-        let t = Tensor::<B, 3>::from_data(
+    let t = Tensor::<B, 3>::from_data(
             TensorData::new(data, [height, width, channel]).convert::<B::FloatElem>(),
             device,
         )
         .permute([2, 0, 1]) // [C, H, W];
             / 255; // normalize between [0, 1] across all channels
 
-        t.unsqueeze::<4>() // [B, C, H, W]
-    }
+    t.unsqueeze::<4>() // [B, C, H, W]
+}
 
-    /// Convert a Burn tensor `[1, 1, H, W]` -> grayscale image.
-    /// Supports input in [0,1] or [0,255].
-    pub fn tensor_to_gray_image<B: Backend>(tensor: &Tensor<B, 4>) -> GrayImage {
-        // 1) Move tensor data to CPU (host) in a simple Vec<f32>
-        let data: TensorData = tensor.clone().to_data();
-        // Extract shape [1, 1, H, W]
-        let [_b, _c, h, w] = data.shape[..] else {
-            panic!("Tensor must be [1,1,H,W]");
-        };
-        let arr: Vec<f32> = data.iter::<f32>().collect();
-        // Detect scale: [0,1] or [0,255]
-        let max_val = arr.iter().copied().fold(0.0_f32, f32::max);
-        let scale = if max_val <= 1.0 { 255.0 } else { 1.0 };
+/// Convert a Burn tensor `[1, 1, H, W]` -> grayscale image.
+/// Supports input in [0,1] or [0,255].
+pub fn tensor_to_gray_image<B: Backend>(tensor: &Tensor<B, 4>) -> GrayImage {
+    // 1) Move tensor data to CPU (host) in a simple Vec<f32>
+    let data: TensorData = tensor.clone().to_data();
+    // Extract shape [1, 1, H, W]
+    let [_b, _c, h, w] = data.shape[..] else {
+        panic!("Tensor must be [1,1,H,W]");
+    };
+    let arr: Vec<f32> = data.iter::<f32>().collect();
+    // Detect scale: [0,1] or [0,255]
+    let max_val = arr.iter().copied().fold(0.0_f32, f32::max);
+    let scale = if max_val <= 1.0 { 255.0 } else { 1.0 };
 
-        let mut img = GrayImage::new(w as u32, h as u32);
-        for y in 0..h {
-            for x in 0..w {
-                let idx = y * w + x;
-                let v = arr[idx] * scale;
-                let px = v.round().clamp(0.0, 255.0) as u8;
-                img.put_pixel(x as u32, y as u32, Luma([px]));
-            }
+    let mut img = GrayImage::new(w as u32, h as u32);
+    for y in 0..h {
+        for x in 0..w {
+            let idx = y * w + x;
+            let v = arr[idx] * scale;
+            let px = v.round().clamp(0.0, 255.0) as u8;
+            img.put_pixel(x as u32, y as u32, Luma([px]));
         }
-        img
     }
+    img
+}
 
-    /// Convert a Burn tensor `[1, 3, H, W]` -> color image.
-    /// Supports input in [0,1] or [0,255].
-    pub fn tensor_to_image<B: Backend>(tensor: &Tensor<B, 4>) -> RgbImage {
-        // 1) Move tensor data to CPU (host) in a simple Vec<f32>
-        let data: TensorData = tensor.clone().to_data();
-        // Extract shape [1, 1, H, W]
-        let [_, c, h, w] = data.shape[..] else {
-            panic!("Tensor must be [1,3,H,W]");
-        };
-        assert_eq!(c, 3, "Tensor must have 3 channels for RGB");
+/// Convert a Burn tensor `[1, 3, H, W]` -> color image.
+/// Supports input in [0,1] or [0,255].
+pub fn tensor_to_image<B: Backend>(tensor: &Tensor<B, 4>) -> RgbImage {
+    // 1) Move tensor data to CPU (host) in a simple Vec<f32>
+    let data: TensorData = tensor.clone().to_data();
+    // Extract shape [1, 1, H, W]
+    let [_, c, h, w] = data.shape[..] else {
+        panic!("Tensor must be [1,3,H,W]");
+    };
+    assert_eq!(c, 3, "Tensor must have 3 channels for RGB");
 
-        let arr: Vec<f32> = data.iter::<f32>().collect();
+    let arr: Vec<f32> = data.iter::<f32>().collect();
 
-        // Detect scale: [0,1] or [0,255]
-        let max_val = arr.iter().copied().fold(0.0_f32, f32::max);
-        let scale = if max_val <= 1.0 { 255.0 } else { 1.0 };
+    // Detect scale: [0,1] or [0,255]
+    let max_val = arr.iter().copied().fold(0.0_f32, f32::max);
+    let scale = if max_val <= 1.0 { 255.0 } else { 1.0 };
 
-        let mut img = RgbImage::new(w as u32, h as u32);
+    let mut img = RgbImage::new(w as u32, h as u32);
 
-        for y in 0..h {
-            for x in 0..w {
-                // compute index for each channel
-                let idx_r = 0 * h * w + y * w + x; // channel 0
-                let idx_g = 1 * h * w + y * w + x; // channel 1
-                let idx_b = 2 * h * w + y * w + x; // channel 2
+    for y in 0..h {
+        for x in 0..w {
+            // compute index for each channel
+            let idx_r = /*0 * h * w + */y * w + x; // channel 0
+            let idx_g = h * w + y * w + x; // channel 1
+            let idx_b = 2 * h * w + y * w + x; // channel 2
 
-                let r = (arr[idx_r] * scale).round().clamp(0.0, 255.0) as u8;
-                let g = (arr[idx_g] * scale).round().clamp(0.0, 255.0) as u8;
-                let b = (arr[idx_b] * scale).round().clamp(0.0, 255.0) as u8;
+            let r = (arr[idx_r] * scale).round().clamp(0.0, 255.0) as u8;
+            let g = (arr[idx_g] * scale).round().clamp(0.0, 255.0) as u8;
+            let b = (arr[idx_b] * scale).round().clamp(0.0, 255.0) as u8;
 
-                img.put_pixel(x as u32, y as u32, Rgb([r, g, b]));
-            }
+            img.put_pixel(x as u32, y as u32, Rgb([r, g, b]));
         }
-
-        img
     }
+
+    img
 }
 
 /// Generate an RGGB Bayer mask with shape [B, 3, H, W]
@@ -106,19 +98,19 @@ pub fn gen_bayer_mask<B: Backend>(x: &Tensor<B, 4>) -> Tensor<B, 4> {
     // 2x2 patterns for RGGB (per-channel)
     // R: [[1,0],
     //     [0,0]]
-    let r_pat = Tensor::<B, 1>::from_data([1.0f32, 0.0, 0.0, 0.0], &x.device()).reshape([2, 2]);
+    let r_pat = Tensor::<B, 1>::from_data([1.0, 0.0, 0.0, 0.0], &x.device()).reshape([2, 2]);
 
     // G: [[0,1],
     //     [1,0]]
-    let g_pat = Tensor::<B, 1>::from_data([0.0f32, 1.0, 1.0, 0.0], &x.device()).reshape([2, 2]);
+    let g_pat = Tensor::<B, 1>::from_data([0.0, 1.0, 1.0, 0.0], &x.device()).reshape([2, 2]);
 
     // B: [[0,0],
     //     [0,1]]
-    let b_pat = Tensor::<B, 1>::from_data([0.0f32, 0.0, 0.0, 1.0], &x.device()).reshape([2, 2]);
+    let b_pat = Tensor::<B, 1>::from_data([0.0, 0.0, 0.0, 1.0], &x.device()).reshape([2, 2]);
 
     // number of times to tile the 2x2 pattern to cover H x W
-    let tiles_h = (h + 1) / 2; // ceil(h/2)
-    let tiles_w = (w + 1) / 2; // ceil(w/2)
+    let tiles_h = h.div_ceil(2); // ceil(h/2)
+    let tiles_w = w.div_ceil(2);
 
     // tile to at least H x W (result shape: [2*tiles_h, 2*tiles_w])
     let r_tiled = r_pat.repeat(&[tiles_h, tiles_w]); // [2*tiles_h, 2*tiles_w]

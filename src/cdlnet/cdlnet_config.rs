@@ -8,12 +8,13 @@ use burn::prelude::Backend;
 
 #[derive(Config, Debug)]
 pub struct CDLNetConfig {
-    K: usize,
-    M: usize,
-    P: usize,
-    S: usize,
-    C: usize,
-    t0: i32,
+    K: usize,       // num. unrollings
+    M: usize,       // num. filters in each filter bank operation
+    P: usize,       // square filter side length
+    S: usize,       // stride of convolutions
+    C: usize,       // num. input channels
+    t0: i32,        // initial threshold
+    demosaic: bool, // should we use demosaic
 }
 
 impl CDLNetConfig {
@@ -26,6 +27,7 @@ impl CDLNetConfig {
             S: 2,
             C: 1,
             t0: 0,
+            demosaic: false,
         }
     }
     /// JDD version (joint demosaicing + denoising)
@@ -37,6 +39,7 @@ impl CDLNetConfig {
             S: 1,
             C: 3,
             t0: 0,
+            demosaic: true,
         }
     }
 
@@ -75,6 +78,7 @@ impl CDLNetConfig {
             B,
             t,
             stride: self.S,
+            demosaic: self.demosaic,
         }
     }
 }

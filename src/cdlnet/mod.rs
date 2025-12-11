@@ -18,6 +18,7 @@ pub struct CDLNet<B: Backend> {
     pub B: Vec<ConvTranspose2d<B>>, // K=30 in trained model
     pub t: Param<Tensor<B, 5>>,     // shape: [K, 2, M, 1, 1] -> [30, 2, 169, 1, 1]
     pub stride: usize,
+    pub demosaic: bool,
 }
 
 impl<B: Backend> CDLNet<B> {
@@ -89,8 +90,11 @@ impl<B: Backend> CDLNet<B> {
             let threshold = t0 + sigma.clone() * t1;
             // Forward through B[k] -> apply mask -> forward through A[k]
             let b = self.B[k].forward(z.clone());
-            let a = self.A[k].forward(mask.clone() * b - yp.clone());
-
+            let a = if self.demosaic {
+                self.A[k].forward(mask.clone() * b - yp.clone())
+            } else {
+                self.A[k].forward(b - yp.clone())
+            };
             z = soft_threshold(z - a, threshold);
         }
 
