@@ -8,21 +8,38 @@ use burn::prelude::Backend;
 
 #[derive(Config, Debug)]
 pub struct CDLNetConfig {
-    #[config(default = "30")]
     K: usize,
-    #[config(default = "169")]
     M: usize,
-    #[config(default = "7")]
     P: usize,
-    #[config(default = "2")]
     S: usize,
-    #[config(default = "1")]
     C: usize,
-    #[config(default = "0")]
     t0: i32,
 }
 
 impl CDLNetConfig {
+    /// Standard CDLNet preset (denoising)
+    pub fn cdlnet() -> Self {
+        Self {
+            K: 30,
+            M: 169,
+            P: 7,
+            S: 2,
+            C: 1,
+            t0: 0,
+        }
+    }
+    /// JDD version (joint demosaicing + denoising)
+    pub fn jdd() -> Self {
+        Self {
+            K: 42,
+            M: 64,
+            P: 7,
+            S: 1,
+            C: 3,
+            t0: 0,
+        }
+    }
+
     pub fn init<B: Backend>(&self, device: &B::Device) -> CDLNet<B> {
         let padding = (self.P - 1) / 2;
         let kernel_size = [self.P, self.P];

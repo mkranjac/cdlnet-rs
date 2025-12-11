@@ -1,6 +1,5 @@
 #![allow(non_snake_case)]
 pub mod cdlnet_config;
-pub mod jdd_cdlnet_config;
 mod padding_ops;
 
 use burn::nn::conv::ConvTranspose2d;
