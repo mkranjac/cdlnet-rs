@@ -1,6 +1,6 @@
 # CDLNet
 
-### This is a Rust (Burn + WGPU) port of [nikopj/CDLNet-OJSP](https://github.com/nikopj/CDLNet-OJSP), an interpretable deep denoising network.
+#### This is a Rust (Burn + WGPU) port of [nikopj/CDLNet-OJSP](https://github.com/nikopj/CDLNet-OJSP), an interpretable deep denoising network, originally proposed by Janjušević et al. (2022).
 
 ## Features
 - Interpretable convolutional dictionary learning
