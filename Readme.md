@@ -84,9 +84,7 @@ Key Differences and Architectural Adaptations
    - For the demosaicing problem, the measured signal y is modeled as y=m ⊙ (x+ν), where m is a mask signal that is 1 for measured color pixels and 0 otherwise.
    - This masking operator (m ⊙ ⋅) is added to each layer of the CDLNet architecture for the JDD task.
 3. Specifically, the Iterative Shrinkage Thresholding Algorithm (ISTA) iteration for CDLNet (denoising) is defined as:
-   $$
-   \mathbf{z}^{(k+1)} = \text{ST}\left( \mathbf{z}^{(k)} - \mathbf{A}^{(k)\top} \left( \mathbf{B}^{(k)} \mathbf{z}^{(k)} - \mathbf{y} \right), \tau^{(k)} \right)
-   $$
+   $$\mathbf{z}^{(k+1)} = \text{ST}\left( \mathbf{z}^{(k)} - \mathbf{A}^{(k)\top} \left( \mathbf{B}^{(k)} \mathbf{z}^{(k)} - \mathbf{y} \right), \tau^{(k)} \right)$$
 4. The corresponding iteration for JDD CDLNet (which includes the masking operator m⊙⋅) becomes:
    $$\mathbf{z}^{(k+1)} = \text{ST}\left( \mathbf{z}^{(k)} - \mathbf{A}^{(k)\top} \left( \mathbf{m} \odot \mathbf{B}^{(k)} \mathbf{z}^{(k)} - \mathbf{y} \right), \tau^{(k)} \right)$$
    and the adaptive threshold is $$\tau^{(k)} = \tau_0^{(k)} + \tau_1^{(k)} \sigma$$
