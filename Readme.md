@@ -67,7 +67,7 @@ Options:
 
 ### Converting color image with JDD-CDLNet:
 ```
-./target/debug/cdlnet-rs -i assets/parrots.jpeg -n jdd-cdlnet
+./target/release/cdlnet-rs -i assets/parrots.jpeg -n jdd-cdlnet
 ```
 
 ### CDLNet and JDD CDLNet:
@@ -83,9 +83,9 @@ Key Differences and Architectural Adaptations
    - To adapt CDLNet for JDD, the observation operator associated with the demosaicing problem must be incorporated into the network architecture.
    - For the demosaicing problem, the measured signal y is modeled as y=m ⊙ (x+ν), where m is a mask signal that is 1 for measured color pixels and 0 otherwise.
    - This masking operator (m ⊙ ⋅) is added to each layer of the CDLNet architecture for the JDD task.
-3. Specifically, the Iterative Shrinkage Thresholding Algorithm (ISTA) iteration for CDLNet (denoising) is defined as:
+3. Specifically, the Iterative Shrinkage Thresholding Algorithm (ISTA) iteration for CDLNet (denoising) is defined as: <br>
    $$\mathbf{z}^{(k+1)} = \text{ST}\left( \mathbf{z}^{(k)} - \mathbf{A}^{(k)\top} \left( \mathbf{B}^{(k)} \mathbf{z}^{(k)} - \mathbf{y} \right), \tau^{(k)} \right)$$
-4. The corresponding iteration for JDD CDLNet (which includes the masking operator m⊙⋅) becomes:
+4. The corresponding iteration for JDD CDLNet (which includes the masking operator m⊙⋅) becomes: <br>
    $$\mathbf{z}^{(k+1)} = \text{ST}\left( \mathbf{z}^{(k)} - \mathbf{A}^{(k)\top} \left( \mathbf{m} \odot \mathbf{B}^{(k)} \mathbf{z}^{(k)} - \mathbf{y} \right), \tau^{(k)} \right)$$
    and the adaptive threshold is $$\tau^{(k)} = \tau_0^{(k)} + \tau_1^{(k)} \sigma$$
 5. Generalization Capabilities:
