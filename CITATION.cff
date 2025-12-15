@@ -84,3 +84,21 @@ references:
     year: 2022
     pages: "1-5"
     doi: "10.1109/IVMSP54334.2022.9816313"
+
+  - type: software
+    title: "Burn"
+    authors:
+      - family-names: Simard
+        given-names: Nathaniel
+      - family-names: Fortier-Dubois
+        given-names: Louis
+      - family-names: Tadjibaev
+        given-names: Dilshod
+      - family-names: Lagrange
+        given-names: Guillaume
+      - family-names: "Burn Framework Contributors"
+    version: "0.14.0"
+    url: "https://github.com/tracel-ai/burn"
+    license: ["MIT", "Apache-2.0"]
+    year: 2024
+    month: "aug"
