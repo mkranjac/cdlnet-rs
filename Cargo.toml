@@ -9,6 +9,7 @@ description = "Rust port of CDLNet"
 [dependencies]
 burn = { version = "0.19.1", features = ["wgpu", "ndarray"] }
 burn-import = "0.19.1"
+clap = { version = "4.5.53", features = ["derive"] }
 image = { version = "0.25.9", features = ["png", "jpeg"] }
 
 [profile.dev] # Reduce debug info for our code
